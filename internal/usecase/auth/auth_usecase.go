@@ -6,12 +6,14 @@ import (
 	"errors"
 
 	"github.com/SultanAbbas0/chat-app/internal/domain"
+	"github.com/SultanAbbas0/chat-app/internal/pkg/validator"
 	"github.com/SultanAbbas0/chat-app/internal/utils"
 	"github.com/golang-jwt/jwt/v5"
 )
 
 type AuthUseCase interface {
 	Login(ctx context.Context, email, password string) (string, error)
+	Signup(ctx context.Context, email, password string) (string, error)
 }
 
 type authUseCase struct {
@@ -39,4 +41,28 @@ func (uc *authUseCase) Login(ctx context.Context, email, password string) (strin
 	}
 	return s, nil
 
+}
+func (uc *authUseCase) Signup(ctx context.Context, email, password string) (string, error) {
+	existingUser, _ := uc.userRepo.GetByEmail(ctx, email)
+	if existingUser != nil {
+		return "", errors.New("email already in use")
+	}
+	hashedPassword, err := utils.HashPassword(password)
+	if err != nil {
+		return "", err
+	}
+	if err := validator.ValidateEmail(email); err != nil {
+		return "", err
+	}
+	if err := validator.ValidatePassword(password); err != nil {
+		return "", err
+	}
+	newUser := &domain.User{
+		Email:        email,
+		PasswordHash: hashedPassword,
+	}
+	if err := uc.userRepo.Create(ctx, newUser); err != nil {
+		return "", err
+	}
+	return uc.Login(ctx, email, password)
 }

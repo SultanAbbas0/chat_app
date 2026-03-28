@@ -31,12 +31,12 @@ func main() {
 
 	userRepo := database.NewUserRepository(db)
 	authUseCase := auth.NewAuthUseCase(userRepo, privateKey)
+	authHandler := handler.NewAuthHandler(authUseCase)
 
 	mux := http.NewServeMux()
 
-	authHandler := handler.NewAuthHandler(authUseCase)
-
 	mux.HandleFunc("/login", authHandler.Login)
+	mux.HandleFunc("/signup", authHandler.Signup)
 
 	http.ListenAndServe(":8080", mux)
 

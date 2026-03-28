@@ -22,3 +22,6 @@ func (r *userRepository) GetByEmail(ctx context.Context, email string) (*domain.
 	}
 	return &user, nil
 }
+func (r *userRepository) Create(ctx context.Context, user *domain.User) error {
+	return r.db.Create(user).Error
+}
