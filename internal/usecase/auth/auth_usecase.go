@@ -13,7 +13,7 @@ import (
 
 type AuthUseCase interface {
 	Login(ctx context.Context, email, password string) (string, error)
-	Signup(ctx context.Context, email, password string) (string, error)
+	Signup(ctx context.Context, email, password, username string) (string, error)
 }
 
 type authUseCase struct {
@@ -42,7 +42,7 @@ func (uc *authUseCase) Login(ctx context.Context, email, password string) (strin
 	return s, nil
 
 }
-func (uc *authUseCase) Signup(ctx context.Context, email, password string) (string, error) {
+func (uc *authUseCase) Signup(ctx context.Context, email, password, username string) (string, error) {
 	existingUser, _ := uc.userRepo.GetByEmail(ctx, email)
 	if existingUser != nil {
 		return "", errors.New("email already in use")
@@ -57,12 +57,18 @@ func (uc *authUseCase) Signup(ctx context.Context, email, password string) (stri
 	if err := validator.ValidatePassword(password); err != nil {
 		return "", err
 	}
+	if err := validator.ValidateUsername(username); err != nil {
+		return "", err
+	}
+
 	newUser := &domain.User{
 		Email:        email,
 		PasswordHash: hashedPassword,
+		Username:     username,
 	}
 	if err := uc.userRepo.Create(ctx, newUser); err != nil {
 		return "", err
 	}
+
 	return uc.Login(ctx, email, password)
 }

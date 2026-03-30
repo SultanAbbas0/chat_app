@@ -16,13 +16,18 @@ func NewAuthHandler(uc auth.AuthUseCase) *AuthHandler {
 	return &AuthHandler{authUseCase: uc}
 }
 
-type Request struct {
+type LoginRequest struct {
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
+type SignupRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+	Username string `json:"username"`
+}
 
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
-	var req Request
+	var req LoginRequest
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -53,7 +58,7 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
-	var req Request
+	var req SignupRequest
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -62,8 +67,8 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
 	}
-	if req.Email == "" || req.Password == "" {
-		http.Error(w, "Email and password are required", http.StatusBadRequest)
+	if req.Email == "" || req.Password == "" || req.Username == "" {
+		http.Error(w, "Email, password, and username are required", http.StatusBadRequest)
 		return
 	}
 	if err := validator.ValidateEmail(req.Email); err != nil {
@@ -74,7 +79,11 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	token, err := h.authUseCase.Signup(r.Context(), req.Email, req.Password)
+	if err := validator.ValidateUsername(req.Username); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	token, err := h.authUseCase.Signup(r.Context(), req.Email, req.Password, req.Username)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return

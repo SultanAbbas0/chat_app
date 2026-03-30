@@ -10,5 +10,4 @@ func ValidateEmail(email string) error {
 		return errors.New("invalid email format")
 	}
 	return nil
-
 }

@@ -8,6 +8,7 @@ import (
 	"github.com/SultanAbbas0/chat-app/internal/infrastructure/database"
 	"github.com/SultanAbbas0/chat-app/internal/interface/http/handler"
 	"github.com/SultanAbbas0/chat-app/internal/security"
+	"github.com/SultanAbbas0/chat-app/internal/usecase"
 	"github.com/SultanAbbas0/chat-app/internal/usecase/auth"
 	"github.com/joho/godotenv"
 )
@@ -22,7 +23,7 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 
-	db.AutoMigrate(&domain.User{})
+	db.AutoMigrate(&domain.User{}, &domain.Profile{})
 
 	privateKey, err := security.GetOrCreateKey("ec_private.pem")
 	if err != nil {
@@ -32,11 +33,16 @@ func main() {
 	userRepo := database.NewUserRepository(db)
 	authUseCase := auth.NewAuthUseCase(userRepo, privateKey)
 	authHandler := handler.NewAuthHandler(authUseCase)
+	profileRepo := database.NewProfileRepository(db)
+	profileUseCase := usecase.NewProfileUseCase(profileRepo)
+	profileHandler := handler.NewProfileHandler(profileUseCase)
 
 	mux := http.NewServeMux()
 
 	mux.HandleFunc("/login", authHandler.Login)
 	mux.HandleFunc("/signup", authHandler.Signup)
+	mux.HandleFunc("/profile/get", profileHandler.GetProfile)
+	mux.HandleFunc("/profile/update", profileHandler.UpdateProfile)
 
 	http.ListenAndServe(":8080", mux)
 
