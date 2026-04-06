@@ -14,5 +14,6 @@ type User struct {
 	LastSeenAt   time.Time
 	PasswordHash string `gorm:"not null"`
 
-	Profile *Profile `gorm:"constraint:OnDelete:CASCADE;"`
+	Profile       *Profile       `gorm:"constraint:OnDelete:CASCADE;"`
+	Conversations []Conversation `gorm:"many2many:conversation_users;"`
 }
