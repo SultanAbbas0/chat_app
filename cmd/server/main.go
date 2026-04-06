@@ -23,7 +23,7 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	db.SetupJoinTable(&domain.User{}, "Conversations", &domain.ConversationUser{})
-	db.AutoMigrate(&domain.User{}, &domain.Profile{}, &domain.Conversation{}, &domain.ConversationUser{})
+	db.AutoMigrate(&domain.User{}, &domain.Profile{}, &domain.Conversation{}, &domain.ConversationUser{}, &domain.Message{})
 
 	privateKey, err := security.GetOrCreateKey("ec_private.pem")
 	if err != nil {
