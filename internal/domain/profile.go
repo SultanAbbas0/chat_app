@@ -9,5 +9,5 @@ type Profile struct {
 	AvatarURL string `gorm:"size:255"`
 	Bio       string `gorm:"type:text"`
 
-	User User `gorm:"foreignKey:UserID;references:ID"`
+	User User `gorm:"foreignKey:UserID"`
 }
