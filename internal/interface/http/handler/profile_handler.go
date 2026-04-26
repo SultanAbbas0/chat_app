@@ -3,7 +3,6 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
-	"strconv"
 
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
 )
@@ -46,17 +45,14 @@ func (h *ProfileHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	userID := r.URL.Query().Get("user_id")
-	if userID == "" {
-		http.Error(w, "user_id is required", http.StatusBadRequest)
+
+	claims, ok := usecase.ClaimsFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
-	uid, err := strconv.ParseUint(userID, 10, 64)
-	if err != nil {
-		http.Error(w, "Invalid user_id", http.StatusBadRequest)
-		return
-	}
-	profile, err := h.profileUseCase.GetProfile(uint(uid))
+
+	profile, err := h.profileUseCase.GetProfile(claims.UserID)
 	if err != nil {
 		http.Error(w, "Failed to get profile", http.StatusInternalServerError)
 		return
@@ -69,22 +65,32 @@ func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var req ProfileRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "Invalid request", http.StatusBadRequest)
+
+	claims, ok := usecase.ClaimsFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	err := h.profileUseCase.UpdateNickname(req.UserID, req.Nickname)
+
+	var req ProfileRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+
+	userID := claims.UserID
+
+	err := h.profileUseCase.UpdateNickname(userID, req.Nickname)
 	if err != nil {
 		http.Error(w, "Failed to update nickname", http.StatusInternalServerError)
 		return
 	}
-	err = h.profileUseCase.UpdateAvatarURL(req.UserID, req.AvatarURL)
+	err = h.profileUseCase.UpdateAvatarURL(userID, req.AvatarURL)
 	if err != nil {
 		http.Error(w, "Failed to update avatar URL", http.StatusInternalServerError)
 		return
 	}
-	err = h.profileUseCase.UpdateBio(req.UserID, req.Bio)
+	err = h.profileUseCase.UpdateBio(userID, req.Bio)
 	if err != nil {
 		http.Error(w, "Failed to update bio", http.StatusInternalServerError)
 		return
