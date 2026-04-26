@@ -7,11 +7,17 @@ import (
 	"github.com/SultanAbbas0/chat-app/internal/domain"
 	"github.com/SultanAbbas0/chat-app/internal/infrastructure/database"
 	"github.com/SultanAbbas0/chat-app/internal/interface/http/handler"
+	"github.com/SultanAbbas0/chat-app/internal/interface/ws"
 	"github.com/SultanAbbas0/chat-app/internal/security"
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
 	"github.com/SultanAbbas0/chat-app/internal/usecase/auth"
 	"github.com/joho/godotenv"
 )
+
+// TODO: implement authentication and autherization in apis and change apis accoringly.
+
+// TODO: check why when i get objects like msg the object is مفتوح
+// TODO: improve chat service ui so it says user1:msg , etc...
 
 func main() {
 	if err := godotenv.Load(); err != nil {
@@ -36,6 +42,9 @@ func main() {
 	profileRepo := database.NewProfileRepository(db)
 	profileUseCase := usecase.NewProfileUseCase(profileRepo)
 	profileHandler := handler.NewProfileHandler(profileUseCase)
+	chatService := usecase.NewChatService()
+	go chatService.Run()
+	ws_handler := ws.NewHandler(chatService)
 
 	mux := http.NewServeMux()
 
@@ -43,6 +52,32 @@ func main() {
 	mux.HandleFunc("/signup", authHandler.Signup)
 	mux.HandleFunc("/profile/get", profileHandler.GetProfile)
 	mux.HandleFunc("/profile/update", profileHandler.UpdateProfile)
+	mux.Handle("/ws", ws_handler)
+
+	// // Serve ChatService test UI
+	// mux.HandleFunc("/test", func(w http.ResponseWriter, r *http.Request) {
+	// 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+
+	// 	// Try to find test-ui.html in project root
+	// 	testUIPath := "test-ui.html"
+	// 	if _, err := os.Stat(testUIPath); os.IsNotExist(err) {
+	// 		// If not found in current dir, try going up directories
+	// 		for i := 0; i < 3; i++ {
+	// 			testUIPath = filepath.Join(strings.Repeat("../", i), "test-ui.html")
+	// 			if _, err := os.Stat(testUIPath); err == nil {
+	// 				break
+	// 			}
+	// 		}
+	// 	}
+
+	// 	data, err := os.ReadFile(testUIPath)
+	// 	if err != nil {
+	// 		w.WriteHeader(http.StatusNotFound)
+	// 		w.Write([]byte("test-ui.html not found"))
+	// 		return
+	// 	}
+	// 	w.Write(data)
+	// })
 
 	http.ListenAndServe(":8080", mux)
 

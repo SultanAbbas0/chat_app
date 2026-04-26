@@ -2,3 +2,4 @@
 ec_private.pem
 bin/
 test_apis.go
+test-ui.html
