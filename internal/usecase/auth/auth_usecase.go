@@ -4,6 +4,8 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"errors"
+	"strconv"
+	"time"
 
 	"github.com/SultanAbbas0/chat-app/internal/domain"
 	"github.com/SultanAbbas0/chat-app/internal/pkg/validator"
@@ -34,7 +36,13 @@ func (uc *authUseCase) Login(ctx context.Context, email, password string) (strin
 		return "", errors.New("invalid credentials")
 	}
 
-	t := jwt.New(jwt.SigningMethodES256)
+	claims := jwt.RegisteredClaims{
+		Subject:   strconv.FormatUint(uint64(user.ID), 10),
+		IssuedAt:  jwt.NewNumericDate(time.Now()),
+		ExpiresAt: jwt.NewNumericDate(time.Now().Add(24 * time.Hour)),
+	}
+
+	t := jwt.NewWithClaims(jwt.SigningMethodES256, claims)
 	s, err := t.SignedString(uc.privateKey)
 	if err != nil {
 		return "", err

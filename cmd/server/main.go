@@ -6,7 +6,9 @@ import (
 
 	"github.com/SultanAbbas0/chat-app/internal/domain"
 	"github.com/SultanAbbas0/chat-app/internal/infrastructure/database"
+	"github.com/SultanAbbas0/chat-app/internal/infrastructure/jwt"
 	"github.com/SultanAbbas0/chat-app/internal/interface/http/handler"
+	middleware "github.com/SultanAbbas0/chat-app/internal/interface/http/middlware"
 	"github.com/SultanAbbas0/chat-app/internal/interface/ws"
 	"github.com/SultanAbbas0/chat-app/internal/security"
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
@@ -15,9 +17,8 @@ import (
 )
 
 // TODO: implement authentication and autherization in apis and change apis accoringly.
-
-// TODO: check why when i get objects like msg the object is مفتوح
-// TODO: improve chat service ui so it says user1:msg , etc...
+// TODO: Why when i get response it is expanded? (try profile get and see response)
+// TODO: implement chat usecase with the converstaions from database
 
 func main() {
 	if err := godotenv.Load(); err != nil {
@@ -35,6 +36,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("Failed to load ECDSA key: %v", err)
 	}
+	pubKey := &privateKey.PublicKey
 
 	userRepo := database.NewUserRepository(db)
 	authUseCase := auth.NewAuthUseCase(userRepo, privateKey)
@@ -50,8 +52,10 @@ func main() {
 
 	mux.HandleFunc("/login", authHandler.Login)
 	mux.HandleFunc("/signup", authHandler.Signup)
-	mux.HandleFunc("/profile/get", profileHandler.GetProfile)
-	mux.HandleFunc("/profile/update", profileHandler.UpdateProfile)
+	tokenSvc := jwt.New(pubKey)
+	jwtMW := middleware.CookieJWTAuth(tokenSvc)
+	mux.Handle("/profile/get", jwtMW(http.HandlerFunc(profileHandler.GetProfile)))
+	mux.Handle("/profile/update", jwtMW(http.HandlerFunc(profileHandler.UpdateProfile)))
 	mux.Handle("/ws", ws_handler)
 
 	// // Serve ChatService test UI
