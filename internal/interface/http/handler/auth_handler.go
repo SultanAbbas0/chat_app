@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/SultanAbbas0/chat-app/internal/pkg/validator"
+	"github.com/SultanAbbas0/chat-app/internal/usecase"
 	"github.com/SultanAbbas0/chat-app/internal/usecase/auth"
 )
 
@@ -89,4 +90,41 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	http.SetCookie(w, &http.Cookie{Name: "auth_token", Value: token, HttpOnly: true, Secure: true})
+}
+
+func (h *AuthHandler) Logout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Clear cookie by expiring it
+	http.SetCookie(w, &http.Cookie{
+		Name:     "auth_token",
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		Secure:   true, // keep consistent with Login/Signup
+		// SameSite: http.SameSiteLaxMode, // recommended (see notes)
+	})
+
+	w.WriteHeader(http.StatusNoContent) // 204
+}
+
+func (h *AuthHandler) Me(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	claims, ok := usecase.ClaimsFromContext(r.Context())
+	if !ok {
+		// This should only happen if the route is not wrapped with jwt middleware
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(claims)
 }

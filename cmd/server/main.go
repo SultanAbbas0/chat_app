@@ -16,9 +16,7 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// TODO: implement authentication and autherization in apis and change apis accoringly.
-// TODO: Why when i get response it is expanded? (try profile get and see response)
-// TODO: implement chat usecase with the converstaions from database
+// TODO: chat handler needs some work to use it.
 
 func main() {
 	if err := godotenv.Load(); err != nil {
@@ -50,13 +48,15 @@ func main() {
 
 	mux := http.NewServeMux()
 
-	mux.HandleFunc("/login", authHandler.Login)
-	mux.HandleFunc("/signup", authHandler.Signup)
+	mux.HandleFunc("/api/login", authHandler.Login)
+	mux.HandleFunc("/api/signup", authHandler.Signup)
+	mux.HandleFunc("/api/logout", authHandler.Logout)
 	tokenSvc := jwt.New(pubKey)
 	jwtMW := middleware.CookieJWTAuth(tokenSvc)
-	mux.Handle("/profile/get", jwtMW(http.HandlerFunc(profileHandler.GetProfile)))
-	mux.Handle("/profile/update", jwtMW(http.HandlerFunc(profileHandler.UpdateProfile)))
-	mux.Handle("/ws", ws_handler)
+	mux.Handle("/api/profile/get", jwtMW(http.HandlerFunc(profileHandler.GetProfile)))
+	mux.Handle("/api/profile/update", jwtMW(http.HandlerFunc(profileHandler.UpdateProfile)))
+	mux.Handle("/api/ws", ws_handler)
+	mux.Handle("/api/me", jwtMW(http.HandlerFunc(authHandler.Me)))
 
 	// // Serve ChatService test UI
 	// mux.HandleFunc("/test", func(w http.ResponseWriter, r *http.Request) {
