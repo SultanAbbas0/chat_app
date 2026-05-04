@@ -6,14 +6,13 @@ import (
 
 	"github.com/SultanAbbas0/chat-app/internal/pkg/validator"
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
-	"github.com/SultanAbbas0/chat-app/internal/usecase/auth"
 )
 
 type AuthHandler struct {
-	authUseCase auth.AuthUseCase
+	authUseCase usecase.AuthUseCase
 }
 
-func NewAuthHandler(uc auth.AuthUseCase) *AuthHandler {
+func NewAuthHandler(uc usecase.AuthUseCase) *AuthHandler {
 	return &AuthHandler{authUseCase: uc}
 }
 
