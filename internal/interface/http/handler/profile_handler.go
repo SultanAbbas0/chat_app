@@ -3,12 +3,32 @@ package handler
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
+	"github.com/SultanAbbas0/chat-app/internal/utils"
 )
 
 type ProfileHandler struct {
 	profileUseCase *usecase.ProfileUseCase
+}
+
+type userPublicDTO struct {
+	ID       uint   `json:"id"`
+	Username string `json:"username"`
+}
+
+type profilePublicDTO struct {
+	ID        uint          `json:"id"`
+	Nickname  string        `json:"nickname"`
+	AvatarURL string        `json:"avatarURL"`
+	User      userPublicDTO `json:"user"`
+}
+
+type searchProfilesResponse struct {
+	Profiles   []profilePublicDTO `json:"profiles"`
+	NextCursor string             `json:"nextCursor,omitempty"`
 }
 
 func NewProfileHandler(profileUseCase *usecase.ProfileUseCase) *ProfileHandler {
@@ -96,4 +116,75 @@ func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusOK)
+}
+
+func (h *ProfileHandler) GetProfilesBySearch(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	claims, ok := usecase.ClaimsFromContext(r.Context())
+	if !ok {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	q := strings.TrimSpace(r.URL.Query().Get("q"))
+	if q == "" {
+		http.Error(w, "missing q", http.StatusBadRequest)
+		return
+	}
+
+	// limit := parseLimit(r, 10, 50)
+	limit := 10
+	max := 50
+	if s := r.URL.Query().Get("limit"); s != "" {
+		if v, err := strconv.Atoi(s); err == nil && v > 0 && v <= max {
+			limit = v
+		}
+	}
+
+	cursorStr := r.URL.Query().Get("cursor")
+	var cursorID *int64
+	if cursorStr != "" {
+		id, err := utils.DecodeInt64Cursor(cursorStr)
+		if err != nil {
+			http.Error(w, "invalid cursor", http.StatusBadRequest)
+			return
+		}
+		cursorID = &id
+	}
+
+	profiles, err := h.profileUseCase.GetProfilesBySearch(q, limit, cursorID, claims.UserID)
+	if err != nil {
+		http.Error(w, "db error", http.StatusInternalServerError)
+		return
+	}
+
+	resp := searchProfilesResponse{}
+
+	// determine next cursor
+	if len(profiles) > limit {
+		profiles = profiles[:limit]
+		resp.NextCursor = utils.EncodeInt64Cursor(int64(profiles[len(profiles)-1].ID))
+	}
+
+	//TODO: put this in usecase and return DTOs directly
+	resp.Profiles = make([]profilePublicDTO, 0, len(profiles))
+	for _, p := range profiles {
+		dto := profilePublicDTO{
+			ID:        p.ID,
+			Nickname:  p.Nickname,
+			AvatarURL: p.AvatarURL,
+			User: userPublicDTO{
+				ID:       p.User.ID,
+				Username: p.User.Username,
+			},
+		}
+		resp.Profiles = append(resp.Profiles, dto)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(resp)
 }

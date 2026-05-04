@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/SultanAbbas0/chat-app/internal/domain"
 	"gorm.io/gorm"
@@ -37,4 +38,31 @@ func (r *ProfileRepository) UpdateAvatarURL(ctx context.Context, userID uint, av
 
 func (r *ProfileRepository) UpdateBio(ctx context.Context, userID uint, bio string) error {
 	return r.db.Model(&domain.Profile{}).Where("user_id = ?", userID).Update("bio", bio).Error
+}
+
+// TODO: make it not display the current user.
+func (r *ProfileRepository) GetProfilesBySearch(q string, limit int, cursorID *int64, currentUserID uint) ([]*domain.Profile, error) {
+	like := fmt.Sprintf("%%%s%%", q)
+	fetch := limit + 1
+
+	tx := r.db.
+		Model(&domain.Profile{}).
+		Joins("JOIN users ON users.id = profiles.user_id").
+		Where("(profiles.nickname ILIKE ? OR users.username ILIKE ?)", like, like).
+		Where("profiles.user_id <> ?", currentUserID).
+		Preload("User").
+		Order("profiles.id ASC").
+		Limit(fetch)
+
+	if cursorID != nil {
+		tx = tx.Where("id > ?", *cursorID)
+	}
+
+	var profiles []*domain.Profile
+	if err := tx.Find(&profiles).Error; err != nil {
+		return nil, err
+	}
+
+	return profiles, nil
+
 }

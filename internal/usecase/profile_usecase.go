@@ -50,3 +50,7 @@ func (uc *ProfileUseCase) UpdateBio(userID uint, bio string) error {
 	}
 	return uc.profileRepo.UpdateBio(context.Background(), userID, bio)
 }
+
+func (uc *ProfileUseCase) GetProfilesBySearch(q string, limit int, cursorID *int64, currentUserID uint) ([]*domain.Profile, error) {
+	return uc.profileRepo.GetProfilesBySearch(q, limit, cursorID, currentUserID)
+}
