@@ -24,3 +24,19 @@ func (r *ConversationRepository) CreateConversationTx(tx *gorm.DB, participantID
 	}
 	return conversation, nil
 }
+
+func (r *ConversationRepository) ConversationExistsTx(tx *gorm.DB, userID1, userID2 uint) (bool, error) {
+	var count int64
+
+	err := tx.
+		Table("conversation_users cu1").
+		Joins("JOIN conversation_users cu2 ON cu2.conversation_id = cu1.conversation_id").
+		Where("cu1.user_id = ?", userID1).
+		Where("cu2.user_id = ?", userID2).
+		Count(&count).Error
+	if err != nil {
+		return false, err
+	}
+
+	return count > 0, nil
+}
