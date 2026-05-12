@@ -170,7 +170,7 @@ func (h *ProfileHandler) GetProfilesBySearch(w http.ResponseWriter, r *http.Requ
 		resp.NextCursor = utils.EncodeInt64Cursor(int64(profiles[len(profiles)-1].ID))
 	}
 
-	//TODO: put this in usecase and return DTOs directly
+	//TODO: REFACTOR: put this in usecase and return DTOs directly
 	resp.Profiles = make([]profilePublicDTO, 0, len(profiles))
 	for _, p := range profiles {
 		dto := profilePublicDTO{

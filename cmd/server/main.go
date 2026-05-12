@@ -12,11 +12,11 @@ import (
 	"github.com/SultanAbbas0/chat-app/internal/interface/ws"
 	"github.com/SultanAbbas0/chat-app/internal/security"
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
-	"github.com/SultanAbbas0/chat-app/internal/usecase/auth"
 	"github.com/joho/godotenv"
 )
 
-// TODO: chat handler needs some work to use it.
+// TODO: Refactoring
+// TODO: Documentation
 
 func main() {
 	if err := godotenv.Load(); err != nil {
@@ -28,7 +28,7 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	db.SetupJoinTable(&domain.User{}, "Conversations", &domain.ConversationUser{})
-	db.AutoMigrate(&domain.User{}, &domain.Profile{}, &domain.Conversation{}, &domain.ConversationUser{}, &domain.Message{})
+	// db.AutoMigrate(&domain.User{}, &domain.Profile{}, &domain.Conversation{}, &domain.ConversationUser{}, &domain.Message{}, &domain.FriendshipRequest{})
 
 	privateKey, err := security.GetOrCreateKey("ec_private.pem")
 	if err != nil {
@@ -37,26 +37,48 @@ func main() {
 	pubKey := &privateKey.PublicKey
 
 	userRepo := database.NewUserRepository(db)
-	authUseCase := auth.NewAuthUseCase(userRepo, privateKey)
+	authUseCase := usecase.NewAuthUseCase(userRepo, privateKey)
 	authHandler := handler.NewAuthHandler(authUseCase)
+	messageRepo := database.NewMessageRepository(db)
+	messageUseCase := usecase.NewMessageUseCase(*messageRepo)
+	messageHandler := handler.NewMessageHandler(*messageUseCase)
+	convoRepo := database.NewConversationRepository(db)
+	convoUseCase := usecase.NewConversationsUseCase(convoRepo)
+	convoHandler := handler.NewConversationsHandler(*convoUseCase)
 	profileRepo := database.NewProfileRepository(db)
 	profileUseCase := usecase.NewProfileUseCase(profileRepo)
 	profileHandler := handler.NewProfileHandler(profileUseCase)
+	friendShipRepo := database.NewFriendshipsRepository(db)
+	conversationRepo := database.NewConversationRepository(db)
+	friendshipUseCase := usecase.NewFriendshipUseCase(db, friendShipRepo, conversationRepo)
+	friendshipHandler := handler.NewFriendshipHandler(friendshipUseCase)
 	chatService := usecase.NewChatService()
 	go chatService.Run()
 	ws_handler := ws.NewHandler(chatService)
 
 	mux := http.NewServeMux()
-
-	mux.HandleFunc("/api/login", authHandler.Login)
-	mux.HandleFunc("/api/signup", authHandler.Signup)
-	mux.HandleFunc("/api/logout", authHandler.Logout)
 	tokenSvc := jwt.New(pubKey)
 	jwtMW := middleware.CookieJWTAuth(tokenSvc)
+	jwtMWLoginSignup := middleware.CookieJWTLoginSignup(tokenSvc)
+
+	mux.Handle("/api/login", jwtMWLoginSignup(http.HandlerFunc(authHandler.Login)))
+	mux.Handle("/api/signup", jwtMWLoginSignup(http.HandlerFunc(authHandler.Signup)))
+
+	mux.Handle("/api/get-conversation-id", jwtMW(http.HandlerFunc(convoHandler.GetPrivateConversationID)))
+	mux.HandleFunc("/api/logout", authHandler.Logout)
+	mux.Handle("/api/add-friend", jwtMW(http.HandlerFunc(friendshipHandler.AddFriend)))
+	mux.Handle("/api/send-message", jwtMW(http.HandlerFunc(messageHandler.CreateMessage)))
+	mux.Handle("/api/get-messages", jwtMW(http.HandlerFunc(messageHandler.GetMessages)))
 	mux.Handle("/api/profile/get", jwtMW(http.HandlerFunc(profileHandler.GetProfile)))
 	mux.Handle("/api/profile/update", jwtMW(http.HandlerFunc(profileHandler.UpdateProfile)))
-	mux.Handle("/api/ws", ws_handler)
+	mux.Handle("/api/ws", jwtMW(ws_handler))
 	mux.Handle("/api/me", jwtMW(http.HandlerFunc(authHandler.Me)))
+	mux.Handle("/api/search-profiles", jwtMW(http.HandlerFunc(profileHandler.GetProfilesBySearch)))
+	mux.Handle("/api/incoming-requests", jwtMW(http.HandlerFunc(friendshipHandler.GetIncomingRequests)))
+	mux.Handle("/api/accept-friend-request", jwtMW(http.HandlerFunc(friendshipHandler.AcceptFriendRequest)))
+	mux.Handle("/api/reject-friend-request", jwtMW(http.HandlerFunc(friendshipHandler.RejectFriendRequest)))
+	mux.Handle("/api/friends", jwtMW(http.HandlerFunc(friendshipHandler.GetFriends)))
+	mux.Handle("/api/remove-friend", jwtMW(http.HandlerFunc(friendshipHandler.RemoveFriend)))
 
 	// // Serve ChatService test UI
 	// mux.HandleFunc("/test", func(w http.ResponseWriter, r *http.Request) {
