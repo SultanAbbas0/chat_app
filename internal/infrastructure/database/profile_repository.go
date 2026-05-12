@@ -40,7 +40,6 @@ func (r *ProfileRepository) UpdateBio(ctx context.Context, userID uint, bio stri
 	return r.db.Model(&domain.Profile{}).Where("user_id = ?", userID).Update("bio", bio).Error
 }
 
-// TODO: make it not display the current user.
 func (r *ProfileRepository) GetProfilesBySearch(q string, limit int, cursorID *int64, currentUserID uint) ([]*domain.Profile, error) {
 	like := fmt.Sprintf("%%%s%%", q)
 	fetch := limit + 1
