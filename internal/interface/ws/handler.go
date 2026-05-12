@@ -2,6 +2,7 @@ package ws
 
 import (
 	"net/http"
+	"strconv"
 
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
 	"github.com/gorilla/websocket"
@@ -23,22 +24,25 @@ var upgrader = websocket.Upgrader{
 }
 
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+
+	claims, ok := usecase.ClaimsFromContext(r.Context())
+	if !ok {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	room := r.URL.Query().Get("room")
 	if room == "" {
 		http.Error(w, "room parameter is required", http.StatusBadRequest)
 		return
 	}
-	userId := r.URL.Query().Get("userId")
-	if userId == "" {
-		http.Error(w, "userId parameter is required", http.StatusBadRequest)
-		return
-	}
+	userId := claims.UserID
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		http.Error(w, "Failed to upgrade to WebSocket", http.StatusInternalServerError)
 		return
 	}
-	client := NewClient(conn, room, userId, h.chatService)
+	client := NewClient(conn, room, strconv.FormatUint(uint64(userId), 10), h.chatService)
 	client.Run()
 
 }
