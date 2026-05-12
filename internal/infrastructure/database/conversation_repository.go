@@ -18,7 +18,7 @@ func (r *ConversationRepository) CreateConversationTx(tx *gorm.DB, participantID
 	if err := tx.Where("id IN ?", participantIDs).Find(&users).Error; err != nil {
 		return nil, err
 	}
-	conversation := &domain.Conversation{Title: "New Conversation", Users: users}
+	conversation := &domain.Conversation{Title: "New Conversation", Type: "private", Users: users}
 	if err := tx.Create(conversation).Error; err != nil {
 		return nil, err
 	}
@@ -39,4 +39,19 @@ func (r *ConversationRepository) ConversationExistsTx(tx *gorm.DB, userID1, user
 	}
 
 	return count > 0, nil
+}
+
+func (r *ConversationRepository) GetPrivateConversationID(userID1, userID2 uint) (*domain.Conversation, error) {
+	var conversation domain.Conversation
+	err := r.db.
+		Table("conversations c").
+		Joins("JOIN conversation_users cu1 ON cu1.conversation_id = c.id").
+		Joins("JOIN conversation_users cu2 ON cu2.conversation_id = c.id").
+		Where("cu1.user_id = ?", userID1).
+		Where("cu2.user_id = ?", userID2).
+		First(&conversation).Error
+	if err != nil {
+		return nil, err
+	}
+	return &conversation, nil
 }
