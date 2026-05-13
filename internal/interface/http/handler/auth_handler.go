@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
+	"github.com/SultanAbbas0/chat-app/internal/interface/http/dto"
 	"github.com/SultanAbbas0/chat-app/internal/pkg/validator"
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
 )
@@ -16,18 +17,9 @@ func NewAuthHandler(uc usecase.AuthUseCase) *AuthHandler {
 	return &AuthHandler{authUseCase: uc}
 }
 
-type LoginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-type SignupRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-	Username string `json:"username"`
-}
-
 func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
-	var req LoginRequest
+	var req dto.LoginRequest
+
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -37,10 +29,12 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
 	}
+
 	if req.Email == "" || req.Password == "" {
 		http.Error(w, "Email and password are required", http.StatusBadRequest)
 		return
 	}
+
 	if err := validator.ValidateEmail(req.Email); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -49,17 +43,21 @@ func (h *AuthHandler) Login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+
 	token, err := h.authUseCase.Login(r.Context(), req.Email, req.Password)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusUnauthorized)
 		return
 	}
+
 	http.SetCookie(w, &http.Cookie{Name: "auth_token", Path: "/", Value: token, HttpOnly: true, Secure: false, SameSite: http.SameSiteLaxMode})
+
 	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
-	var req SignupRequest
+	var req dto.SignupRequest
+
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -69,10 +67,12 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
 	}
+
 	if req.Email == "" || req.Password == "" || req.Username == "" {
 		http.Error(w, "Email, password, and username are required", http.StatusBadRequest)
 		return
 	}
+
 	if err := validator.ValidateEmail(req.Email); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -85,12 +85,15 @@ func (h *AuthHandler) Signup(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+
 	token, err := h.authUseCase.Signup(r.Context(), req.Email, req.Password, req.Username)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
+
 	http.SetCookie(w, &http.Cookie{Name: "auth_token", Path: "/", Value: token, HttpOnly: true, Secure: false, SameSite: http.SameSiteLaxMode})
+
 	w.WriteHeader(http.StatusNoContent)
 }
 

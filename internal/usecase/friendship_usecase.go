@@ -69,7 +69,9 @@ func (uc *FriendshipUseCase) AcceptFriendRequest(requestID uint) error {
 		} else if ok {
 			return nil // Conversation already exists, no need to create
 		}
+
 		_, err = uc.conversationRepo.CreateConversationTx(tx, []uint{userID, friendID})
+
 		return err
 	})
 }

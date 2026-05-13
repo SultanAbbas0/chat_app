@@ -33,9 +33,11 @@ func (uc *ProfileUseCase) UpdateNickname(userID uint, nickname string) error {
 	if nickname == "" {
 		return errors.New("nickname cannot be empty")
 	}
+
 	if len(nickname) > 50 {
 		return errors.New("nickname cannot exceed 50 characters")
 	}
+
 	return uc.profileRepo.UpdateNickname(context.Background(), userID, nickname)
 }
 
@@ -48,6 +50,7 @@ func (uc *ProfileUseCase) UpdateBio(userID uint, bio string) error {
 	if len(bio) > 160 {
 		return errors.New("bio cannot exceed 160 characters")
 	}
+
 	return uc.profileRepo.UpdateBio(context.Background(), userID, bio)
 }
 

@@ -31,18 +31,22 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	userId := claims.UserID
+
 	room := r.URL.Query().Get("room")
 	if room == "" {
 		http.Error(w, "room parameter is required", http.StatusBadRequest)
 		return
 	}
-	userId := claims.UserID
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		http.Error(w, "Failed to upgrade to WebSocket", http.StatusInternalServerError)
 		return
 	}
+
 	client := NewClient(conn, room, strconv.FormatUint(uint64(userId), 10), h.chatService)
+
 	client.Run()
 
 }

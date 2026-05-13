@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/SultanAbbas0/chat-app/internal/interface/http/dto"
 	"github.com/SultanAbbas0/chat-app/internal/usecase"
 	"github.com/SultanAbbas0/chat-app/internal/utils"
 )
@@ -14,40 +15,17 @@ type ProfileHandler struct {
 	profileUseCase *usecase.ProfileUseCase
 }
 
-type userPublicDTO struct {
-	ID       uint   `json:"id"`
-	Username string `json:"username"`
-}
-
-type profilePublicDTO struct {
-	ID        uint          `json:"id"`
-	Nickname  string        `json:"nickname"`
-	AvatarURL string        `json:"avatarURL"`
-	User      userPublicDTO `json:"user"`
-}
-
-type searchProfilesResponse struct {
-	Profiles   []profilePublicDTO `json:"profiles"`
-	NextCursor string             `json:"nextCursor,omitempty"`
-}
-
 func NewProfileHandler(profileUseCase *usecase.ProfileUseCase) *ProfileHandler {
 	return &ProfileHandler{profileUseCase: profileUseCase}
 }
 
-type ProfileRequest struct {
-	UserID    uint   `json:"user_id"`
-	Nickname  string `json:"nickname"`
-	AvatarURL string `json:"avatar_url"`
-	Bio       string `json:"bio"`
-}
-
 func (h *ProfileHandler) CreateProfile(w http.ResponseWriter, r *http.Request) {
+	req := dto.ProfileRequest{}
+
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var req ProfileRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request", http.StatusBadRequest)
 		return
@@ -80,7 +58,10 @@ func (h *ProfileHandler) GetProfile(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(profile)
 }
+
 func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
+	req := dto.ProfileRequest{}
+
 	if r.Method != http.MethodPut {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
@@ -92,7 +73,6 @@ func (h *ProfileHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req ProfileRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "invalid request", http.StatusBadRequest)
 		return
@@ -136,7 +116,6 @@ func (h *ProfileHandler) GetProfilesBySearch(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// limit := parseLimit(r, 10, 50)
 	limit := 10
 	max := 50
 	if s := r.URL.Query().Get("limit"); s != "" {
@@ -162,7 +141,7 @@ func (h *ProfileHandler) GetProfilesBySearch(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	resp := searchProfilesResponse{}
+	resp := dto.SearchProfilesResponse{}
 
 	// determine next cursor
 	if len(profiles) > limit {
@@ -170,14 +149,13 @@ func (h *ProfileHandler) GetProfilesBySearch(w http.ResponseWriter, r *http.Requ
 		resp.NextCursor = utils.EncodeInt64Cursor(int64(profiles[len(profiles)-1].ID))
 	}
 
-	//TODO: REFACTOR: put this in usecase and return DTOs directly
-	resp.Profiles = make([]profilePublicDTO, 0, len(profiles))
+	resp.Profiles = make([]dto.ProfileResponse, 0, len(profiles))
 	for _, p := range profiles {
-		dto := profilePublicDTO{
+		dto := dto.ProfileResponse{
 			ID:        p.ID,
 			Nickname:  p.Nickname,
 			AvatarURL: p.AvatarURL,
-			User: userPublicDTO{
+			User: dto.UserResponse{
 				ID:       p.User.ID,
 				Username: p.User.Username,
 			},

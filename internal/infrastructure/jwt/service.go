@@ -20,12 +20,12 @@ func New(publicKey *ecdsa.PublicKey) *Service {
 
 func (s *Service) Verify(tokenString string) (usecase.Claims, error) {
 	token, err := jwt.Parse(tokenString, func(t *jwt.Token) (any, error) {
-		// ES256 uses ECDSA signing methods, not HMAC
 		if _, ok := t.Method.(*jwt.SigningMethodECDSA); !ok {
 			return nil, fmt.Errorf("unexpected signing method: %v", t.Header["alg"])
 		}
 		return s.publicKey, nil
 	})
+
 	if err != nil {
 		return usecase.Claims{}, err
 	}

@@ -15,13 +15,16 @@ func NewConversationRepository(db *gorm.DB) *ConversationRepository {
 
 func (r *ConversationRepository) CreateConversationTx(tx *gorm.DB, participantIDs []uint) (*domain.Conversation, error) {
 	var users []domain.User
+
 	if err := tx.Where("id IN ?", participantIDs).Find(&users).Error; err != nil {
 		return nil, err
 	}
+
 	conversation := &domain.Conversation{Title: "New Conversation", Type: "private", Users: users}
 	if err := tx.Create(conversation).Error; err != nil {
 		return nil, err
 	}
+
 	return conversation, nil
 }
 

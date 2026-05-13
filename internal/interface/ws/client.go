@@ -1,8 +1,8 @@
 package ws
 
 import (
+	"encoding/json"
 	"errors"
-	"strconv"
 
 	"sync/atomic"
 
@@ -65,13 +65,11 @@ func (c *Client) ReadPump() {
 			return
 		}
 
-		conversationID, _ := strconv.ParseUint(c.room, 10, 64)
-		senderID, _ := strconv.ParseUint(c.id, 10, 64)
-		msg := domain.Message{
-			Content:        string(data), // TODO: fix this
-			SenderID:       uint(senderID),
-			ConversationID: uint(conversationID),
+		var msg domain.Message
+		if err := json.Unmarshal(data, &msg); err != nil {
+			continue
 		}
+
 		c.chat.Publish(msg)
 	}
 }
@@ -91,5 +89,4 @@ func (c *Client) Run() {
 	c.ReadPump()
 	c.chat.Leave(c.room, c)
 	c.close()
-
 }

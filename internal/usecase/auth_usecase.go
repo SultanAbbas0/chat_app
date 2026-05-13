@@ -32,6 +32,7 @@ func (uc *authUseCase) Login(ctx context.Context, email, password string) (strin
 	if err != nil {
 		return "", err
 	}
+
 	if !utils.CheckPassword(password, user.PasswordHash) {
 		return "", errors.New("invalid credentials")
 	}
@@ -47,6 +48,7 @@ func (uc *authUseCase) Login(ctx context.Context, email, password string) (strin
 	if err != nil {
 		return "", err
 	}
+
 	return s, nil
 
 }
@@ -55,16 +57,20 @@ func (uc *authUseCase) Signup(ctx context.Context, email, password, username str
 	if existingUser != nil {
 		return "", errors.New("email already in use")
 	}
+
 	hashedPassword, err := utils.HashPassword(password)
 	if err != nil {
 		return "", err
 	}
+
 	if err := validator.ValidateEmail(email); err != nil {
 		return "", err
 	}
+
 	if err := validator.ValidatePassword(password); err != nil {
 		return "", err
 	}
+
 	if err := validator.ValidateUsername(username); err != nil {
 		return "", err
 	}
@@ -74,6 +80,7 @@ func (uc *authUseCase) Signup(ctx context.Context, email, password, username str
 		PasswordHash: hashedPassword,
 		Username:     username,
 	}
+
 	if err := uc.userRepo.Create(ctx, newUser); err != nil {
 		return "", err
 	}

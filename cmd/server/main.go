@@ -15,9 +15,6 @@ import (
 	"github.com/joho/godotenv"
 )
 
-// TODO: Refactoring
-// TODO: Documentation
-
 func main() {
 	if err := godotenv.Load(); err != nil {
 		log.Println("No .env file found, using system environment variables")
@@ -30,40 +27,42 @@ func main() {
 	db.SetupJoinTable(&domain.User{}, "Conversations", &domain.ConversationUser{})
 	// db.AutoMigrate(&domain.User{}, &domain.Profile{}, &domain.Conversation{}, &domain.ConversationUser{}, &domain.Message{}, &domain.FriendshipRequest{})
 
+	// Load or create ECDSA private key for JWT signing
 	privateKey, err := security.GetOrCreateKey("ec_private.pem")
 	if err != nil {
 		log.Fatalf("Failed to load ECDSA key: %v", err)
 	}
 	pubKey := &privateKey.PublicKey
 
+	// dependency injection
+	chatService := usecase.NewChatService()
+	go chatService.Run()
 	userRepo := database.NewUserRepository(db)
 	authUseCase := usecase.NewAuthUseCase(userRepo, privateKey)
 	authHandler := handler.NewAuthHandler(authUseCase)
 	messageRepo := database.NewMessageRepository(db)
 	messageUseCase := usecase.NewMessageUseCase(*messageRepo)
-	messageHandler := handler.NewMessageHandler(*messageUseCase)
-	convoRepo := database.NewConversationRepository(db)
-	convoUseCase := usecase.NewConversationsUseCase(convoRepo)
+	messageHandler := handler.NewMessageHandler(*messageUseCase, chatService)
+	conversationRepo := database.NewConversationRepository(db)
+	convoUseCase := usecase.NewConversationsUseCase(conversationRepo)
 	convoHandler := handler.NewConversationsHandler(*convoUseCase)
 	profileRepo := database.NewProfileRepository(db)
 	profileUseCase := usecase.NewProfileUseCase(profileRepo)
 	profileHandler := handler.NewProfileHandler(profileUseCase)
 	friendShipRepo := database.NewFriendshipsRepository(db)
-	conversationRepo := database.NewConversationRepository(db)
 	friendshipUseCase := usecase.NewFriendshipUseCase(db, friendShipRepo, conversationRepo)
 	friendshipHandler := handler.NewFriendshipHandler(friendshipUseCase)
-	chatService := usecase.NewChatService()
-	go chatService.Run()
 	ws_handler := ws.NewHandler(chatService)
 
-	mux := http.NewServeMux()
+	// middleware for JWT authentication and login/signup protection
 	tokenSvc := jwt.New(pubKey)
 	jwtMW := middleware.CookieJWTAuth(tokenSvc)
 	jwtMWLoginSignup := middleware.CookieJWTLoginSignup(tokenSvc)
 
+	// HTTP routes
+	mux := http.NewServeMux()
 	mux.Handle("/api/login", jwtMWLoginSignup(http.HandlerFunc(authHandler.Login)))
 	mux.Handle("/api/signup", jwtMWLoginSignup(http.HandlerFunc(authHandler.Signup)))
-
 	mux.Handle("/api/get-conversation-id", jwtMW(http.HandlerFunc(convoHandler.GetPrivateConversationID)))
 	mux.HandleFunc("/api/logout", authHandler.Logout)
 	mux.Handle("/api/add-friend", jwtMW(http.HandlerFunc(friendshipHandler.AddFriend)))
@@ -79,32 +78,6 @@ func main() {
 	mux.Handle("/api/reject-friend-request", jwtMW(http.HandlerFunc(friendshipHandler.RejectFriendRequest)))
 	mux.Handle("/api/friends", jwtMW(http.HandlerFunc(friendshipHandler.GetFriends)))
 	mux.Handle("/api/remove-friend", jwtMW(http.HandlerFunc(friendshipHandler.RemoveFriend)))
-
-	// // Serve ChatService test UI
-	// mux.HandleFunc("/test", func(w http.ResponseWriter, r *http.Request) {
-	// 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-
-	// 	// Try to find test-ui.html in project root
-	// 	testUIPath := "test-ui.html"
-	// 	if _, err := os.Stat(testUIPath); os.IsNotExist(err) {
-	// 		// If not found in current dir, try going up directories
-	// 		for i := 0; i < 3; i++ {
-	// 			testUIPath = filepath.Join(strings.Repeat("../", i), "test-ui.html")
-	// 			if _, err := os.Stat(testUIPath); err == nil {
-	// 				break
-	// 			}
-	// 		}
-	// 	}
-
-	// 	data, err := os.ReadFile(testUIPath)
-	// 	if err != nil {
-	// 		w.WriteHeader(http.StatusNotFound)
-	// 		w.Write([]byte("test-ui.html not found"))
-	// 		return
-	// 	}
-	// 	w.Write(data)
-	// })
-
 	http.ListenAndServe(":8080", mux)
 
 }
