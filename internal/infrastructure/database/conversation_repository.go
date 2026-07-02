@@ -58,3 +58,7 @@ func (r *ConversationRepository) GetPrivateConversationID(userID1, userID2 uint)
 	}
 	return &conversation, nil
 }
+
+func (r *ConversationRepository) ChangeConversationTitle(conversationID uint, newTitle string) error {
+	return r.db.Model(&domain.Conversation{}).Where("id = ?", conversationID).Update("title", newTitle).Error
+}
