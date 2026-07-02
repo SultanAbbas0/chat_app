@@ -25,7 +25,7 @@ func main() {
 		log.Fatalf("Failed to connect to database: %v", err)
 	}
 	db.SetupJoinTable(&domain.User{}, "Conversations", &domain.ConversationUser{})
-	// db.AutoMigrate(&domain.User{}, &domain.Profile{}, &domain.Conversation{}, &domain.ConversationUser{}, &domain.Message{}, &domain.FriendshipRequest{})
+	db.AutoMigrate(&domain.User{}, &domain.Profile{}, &domain.Conversation{}, &domain.ConversationUser{}, &domain.Message{}, &domain.FriendshipRequest{})
 
 	// Load or create ECDSA private key for JWT signing
 	privateKey, err := security.GetOrCreateKey("ec_private.pem")
@@ -60,7 +60,9 @@ func main() {
 	jwtMWLoginSignup := middleware.CookieJWTLoginSignup(tokenSvc)
 
 	// HTTP routes
+	// TODO : change api names to be more RESTful
 	mux := http.NewServeMux()
+	mux.Handle("/api/change-conversation-title", jwtMW(http.HandlerFunc(convoHandler.ChangeConversationTitle)))
 	mux.Handle("/api/login", jwtMWLoginSignup(http.HandlerFunc(authHandler.Login)))
 	mux.Handle("/api/signup", jwtMWLoginSignup(http.HandlerFunc(authHandler.Signup)))
 	mux.Handle("/api/get-conversation-id", jwtMW(http.HandlerFunc(convoHandler.GetPrivateConversationID)))
