@@ -17,8 +17,6 @@ This is the backend service for a chat application: users sign up, add friends, 
 
 ## Engineering Highlights
 
-What this project demonstrates, for anyone skimming the code:
-
 - **Clean Architecture, actually enforced** — `domain` has zero framework imports; usecases depend on interfaces, not GORM. Swapping Postgres for another store touches `infrastructure/` only.
 - **Concurrency done without a shared-state footgun** — the WebSocket hub (`ChatService`) serializes room membership through channels instead of a global mutex, with per-client buffered send channels so one slow reader can't stall the broadcast loop.
 - **Real auth, not a tutorial shortcut** — ECDSA (ES256) JWTs, HTTP-only cookies, bcrypt password hashing, and self-provisioning key generation, not hardcoded secrets or plaintext passwords.
@@ -55,6 +53,12 @@ What this project demonstrates, for anyone skimming the code:
 ---
 
 ## Architecture
+
+```mermaid
+flowchart LR
+  Client -- HTTP --> MW[JWT middleware] --> H[Handlers] --> UC[Usecases] --> R[Repository interfaces] --> DB[(PostgreSQL)]
+  Client -- WebSocket --> WS[WS handler] --> Hub[ChatService hub] --> Client
+```
 
 The codebase follows **Clean Architecture** — dependencies point inward, toward `domain`:
 
@@ -145,7 +149,7 @@ The ECDSA signing key (`ec_private.pem`) is generated automatically on first run
 
 ```bash
 # 1. Clone the repo
-git clone <repo-url>
+git clone https://github.com/SultanAbbas0/chat_app.git
 cd chat_app
 
 # 2. Install dependencies
